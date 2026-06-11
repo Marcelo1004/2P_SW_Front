@@ -44,6 +44,8 @@ __screenshots__/
 
 # Claude Code local settings
 .claude/
+.skill/
+repomix-frontend-restruct.md
 
 # System files
 .DS_Store
