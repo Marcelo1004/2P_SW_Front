@@ -46,7 +46,7 @@
           @if (p.id === politicaSeleccionada) {
             <div class="tipo-info">
               <p>{{ p.descripcion }}</p>
-              @if (p.pasos?.length) {
+              @if (p.pasos.length) {
                 <strong>Pasos del proceso:</strong>
                 <ul>
                   @for (paso of p.pasos; track paso.orden) {

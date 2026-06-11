@@ -44,7 +44,7 @@
               <div class="bar-track">
                 <div class="bar-fill"
                      [style.width.%]="barWidth(entry[1], maxValue(d.tramitesPorEstado))"
-                     [style.background]="estadoColores[entry[0]] ?? '#9ca3af'">
+                     [style.background]="estadoColores[entry[0]] || '#9ca3af'">
                 </div>
               </div>
               <span class="bar-count">{{ entry[1] }}</span>
@@ -62,7 +62,7 @@
               <div class="bar-track">
                 <div class="bar-fill"
                      [style.width.%]="barWidth(entry[1], maxValue(d.actividadesPorEstado))"
-                     [style.background]="estadoColores[entry[0]] ?? '#9ca3af'">
+                     [style.background]="estadoColores[entry[0]] || '#9ca3af'">
                 </div>
               </div>
               <span class="bar-count">{{ entry[1] }}</span>

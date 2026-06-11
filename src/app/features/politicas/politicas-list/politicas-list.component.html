@@ -24,7 +24,7 @@
           <tr>
             <td>{{ p.nombre }}</td>
             <td>{{ p.descripcion }}</td>
-            <td>{{ p.pasos?.length ?? 0 }} pasos</td>
+            <td>{{ p.pasos.length || 0 }} pasos</td>
             <td>
               <span class="badge" [class.active]="p.activa" [class.inactive]="!p.activa">
                 {{ p.activa ? 'Activa' : 'Inactiva' }}

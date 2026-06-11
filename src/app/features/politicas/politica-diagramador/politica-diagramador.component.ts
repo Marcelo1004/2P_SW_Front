@@ -4,7 +4,9 @@ import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../../core/services/api.service';
 import { ColaboracionService } from '../../../core/services/colaboracion.service';
 import { NlpService, CampoSugerido } from '../../../core/services/nlp.service';
-import { AudioRecorderComponent } from '../../../shared/components/audio-recorder/audio-recorder.component';
+import { WorkflowToolbarComponent } from './components/workflow-toolbar/workflow-toolbar.component';
+import { WorkflowFieldListComponent } from './components/workflow-field-list/workflow-field-list.component';
+import { WorkflowStepCardComponent } from './components/workflow-step-card/workflow-step-card.component';
 import { DocumentoService } from '../../../core/services/documento.service';
 import { Politica, Documento, PrivilegiosPN } from '../../../shared/models';
 import html2canvas from 'html2canvas';
@@ -60,7 +62,7 @@ const LANE_HEIGHT = 160;
 
 @Component({
   selector: 'app-politica-diagramador',
-  imports: [FormsModule, RouterLink, AudioRecorderComponent],
+  imports: [FormsModule, RouterLink, WorkflowToolbarComponent, WorkflowFieldListComponent, WorkflowStepCardComponent],
   template: `
 <div class="diag-page">
   <div class="diag-header">
@@ -118,37 +120,18 @@ const LANE_HEIGHT = 160;
     </div>
   }
   @if (error()) { <div class="error-bar">{{ error() }}</div> }
-  <div class="diag-toolbar">
-    <span>Agregar:</span>
-    <button (click)="addNode('inicio')" class="tb-btn">Inicio</button>
-    <button (click)="addNode('actividad')" class="tb-btn">Actividad</button>
-    <button (click)="addNode('decision')" class="tb-btn">Decision</button>
-    <button (click)="addNode('fin')" class="tb-btn">Fin</button>
-    <button (click)="addLane()" class="tb-btn" style="margin-left:12px">+ Carril</button>
-    <button (click)="toggleConnect()" [class.active]="connectMode" class="tb-btn" style="margin-left:12px">
-      {{ connectMode ? 'Conectando... (clic en destino)' : 'Modo Conexion' }}
-    </button>
-    <button (click)="deleteSelected()" class="tb-btn danger" style="margin-left:8px">Eliminar</button>
-    <div class="export-wrap" style="margin-left:12px">
-      @if (exportando()) {
-        <span class="tb-btn" style="cursor:default;opacity:0.7">⏳ Exportando...</span>
-      } @else {
-        <button class="tb-btn export-btn" (click)="exportMenuOpen.set(!exportMenuOpen())">
-          ⬇ Exportar ▾
-        </button>
-        @if (exportMenuOpen()) {
-          <div class="export-dropdown">
-            <button class="export-option" (click)="exportarPNG()">🖼 PNG</button>
-            <button class="export-option" (click)="exportarPDF()">📄 PDF</button>
-          </div>
-        }
-      }
-    </div>
-    <button class="tb-btn ia-btn" (click)="abrirPanelIA()" style="margin-left:8px">
-      🤖 IA
-    </button>
-    <span style="margin-left:auto;font-size:12px;color:#888">Pasos: {{ getActividades().length }}</span>
-  </div>
+  <app-workflow-toolbar
+    [connectMode]="connectMode"
+    [exportando]="exportando()"
+    [totalPasos]="getActividades().length"
+    (onAddNode)="addNode($event)"
+    (onAddLane)="addLane()"
+    (onToggleConnect)="toggleConnect()"
+    (onDeleteSelected)="deleteSelected()"
+    (onExportPNG)="exportarPNG()"
+    (onExportPDF)="exportarPDF()"
+    (onAbrirPanelIA)="abrirPanelIA()">
+  </app-workflow-toolbar>
   @if (mostrarPanelIA()) {
     <div class="ia-panel">
       <div class="ia-panel-header">
@@ -229,17 +212,12 @@ const LANE_HEIGHT = 160;
         </div>
       }
       @for (node of nodes; track node.id) {
-        <div
-          [class]="'node node-' + node.type + (selected?.id === node.id ? ' selected' : '') + (connectFrom?.id === node.id ? ' connect-source' : '')"
-          [style.left.px]="node.x"
-          [style.top.px]="node.y"
+        <div app-workflow-step-card
+          [node]="node"
+          [isSelected]="selected?.id === node.id"
+          [isConnectSource]="connectFrom?.id === node.id"
           (mousedown)="onNodeMouseDown($event, node)"
           (click)="onNodeClick($event, node)">
-          @if (node.type === 'decision') {
-            <span class="decision-label">{{ node.label || '?' }}</span>
-          } @else if (node.type !== 'inicio' && node.type !== 'fin') {
-            {{ node.label }}
-          }
         </div>
       }
     </div>
@@ -268,74 +246,22 @@ const LANE_HEIGHT = 160;
         </select>
       </div>
       @if (selected.type === 'actividad') {
-        <div class="formulario-editor">
-          <div class="form-editor-header">
-            <span>📋 Campos del formulario ({{ getFormulario().length }})</span>
-            <div style="display:flex;gap:6px;align-items:center">
-              <button (click)="toggleSugerirCamposIA()" class="btn-sugerir-ia">✨ Sugerir con IA</button>
-              <app-audio-recorder (camposSugeridos)="onCamposSugeridosAudio($event)"></app-audio-recorder>
-              <button (click)="addCampo()" class="btn-add-campo">+ Agregar campo</button>
-            </div>
-          </div>
-          @if (mostrarSugerirCamposIA()) {
-            <div class="ia-sugerir-panel">
-              <div style="display:flex;gap:6px;align-items:center">
-                <input [(ngModel)]="descripcionCamposIA"
-                       placeholder="Describe la actividad (ej: solicitar documentos de identidad...)"
-                       class="ia-sugerir-input"
-                       [disabled]="cargandoCamposIA()"/>
-                <button (click)="ejecutarSugerirCamposIA()"
-                        [disabled]="cargandoCamposIA() || !descripcionCamposIA.trim()"
-                        class="btn-sugerir-ejecutar">
-                  @if (cargandoCamposIA()) { ⏳ } @else { Sugerir }
-                </button>
-              </div>
-              @if (errorSugerirCamposIA()) {
-                <div class="ia-sugerir-error">{{ errorSugerirCamposIA() }}</div>
-              }
-              @if (camposSugeridos().length > 0) {
-                <div class="campos-sugeridos-lista">
-                  <span class="campos-sugeridos-title">Clic para agregar al formulario:</span>
-                  @for (cs of camposSugeridos(); track cs.nombre) {
-                    <div class="campo-sugerido-row" (click)="agregarCampoSugerido(cs)">
-                      <span class="campo-sug-etiqueta">{{ cs.etiqueta }}</span>
-                      <span class="campo-sug-tipo">{{ cs.tipo }}</span>
-                      @if (cs.requerido) { <span class="campo-sug-req">Req.</span> }
-                      <span class="campo-sug-add">+ Agregar</span>
-                    </div>
-                  }
-                </div>
-              }
-            </div>
-          }
-          @if (getFormulario().length === 0) {
-            <span class="no-campos">Sin formulario — esta actividad no requiere datos</span>
-          }
-          @for (campo of getFormulario(); track campo.id; let ci = $index) {
-            <div class="campo-row">
-              <input [(ngModel)]="campo.etiqueta" placeholder="Etiqueta" class="campo-input"/>
-              <select [(ngModel)]="campo.tipo" class="campo-select">
-                <option value="TEXT">Texto</option>
-                <option value="TEXTAREA">Texto largo</option>
-                <option value="NUMBER">Número</option>
-                <option value="DATE">Fecha</option>
-                <option value="SELECT">Lista opciones</option>
-                <option value="CHECKBOX">Checkbox</option>
-                <option value="FILE">Archivo</option>
-              </select>
-              <label class="campo-req">
-                <input type="checkbox" [(ngModel)]="campo.requerido"/> Req.
-              </label>
-              @if (campo.tipo === 'SELECT') {
-                <input
-                  [value]="campo.opciones?.join(',') ?? ''"
-                  (change)="updateCampoOpciones(campo, $any($event.target).value)"
-                  placeholder="op1,op2,op3" class="campo-opciones"/>
-              }
-              <button (click)="removeCampo(ci)" class="btn-del-campo">×</button>
-            </div>
-          }
-        </div>
+        <app-workflow-field-list
+          [campos]="getFormulario()"
+          [mostrarSugerirCamposIA]="mostrarSugerirCamposIA()"
+          [cargandoCamposIA]="cargandoCamposIA()"
+          [errorSugerirCamposIA]="errorSugerirCamposIA()"
+          [camposSugeridos]="camposSugeridos()"
+          [descripcionCamposIA]="descripcionCamposIA"
+          (descripcionCamposIAChange)="descripcionCamposIA = $event"
+          (onToggleSugerirIA)="toggleSugerirCamposIA()"
+          (onAddCampo)="addCampo()"
+          (onEjecutarSugerir)="ejecutarSugerirCamposIA()"
+          (onAgregarCampoSugerido)="agregarCampoSugerido($event)"
+          (onRemoveCampo)="removeCampo($event)"
+          (onUpdateCampoOpciones)="updateCampoOpciones($event.campo, $event.value)"
+          (onCamposSugeridosAudio)="onCamposSugeridosAudio($event)">
+        </app-workflow-field-list>
         <div class="docs-actividad-section">
           <div class="docs-act-header">
             <span>📎 Documentos de la actividad ({{ docsActividad().length }})</span>
@@ -1084,10 +1010,8 @@ export class PoliticaDiagramadorComponent implements OnInit, AfterViewInit, OnDe
   }
 
   exportando = signal(false);
-  exportMenuOpen = signal(false);
 
   async exportarPNG() {
-    this.exportMenuOpen.set(false);
     this.exportando.set(true);
     try {
       const canvas = await html2canvas(this.canvasRef.nativeElement, {
@@ -1106,7 +1030,6 @@ export class PoliticaDiagramadorComponent implements OnInit, AfterViewInit, OnDe
   }
 
   async exportarPDF() {
-    this.exportMenuOpen.set(false);
     this.exportando.set(true);
     try {
       const canvas = await html2canvas(this.canvasRef.nativeElement, {
